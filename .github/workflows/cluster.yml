@@ -35,11 +35,31 @@ jobs:
           k3d cluster create --config cluster.yaml
           k3d cluster list
           docker ps
-          umask 077
-          (set -C; k3d kubeconfig get cloudshop-k8s > "$RUNNER_TEMP/cloudshop-kubeconfig")
-          echo "KUBECONFIG=$RUNNER_TEMP/cloudshop-kubeconfig" >> "$GITHUB_ENV"
+          unset KUBECONFIG
+          mkdir -p ~/.kube
+          test ! -e ~/.kube/config
+          k3d kubeconfig merge cloudshop-k8s -d
+          chmod 600 ~/.kube/config
+          test "$(stat -c %a ~/.kube/config)" = 600
+      - name: Verify the default kubeconfig without an export
+        run: |
+          unset KUBECONFIG
+          test "$(kubectl config current-context)" = k3d-cloudshop-k8s
+          kubectl config view --minify
+          kubectl cluster-info
+      - name: Verify merging preserves an unrelated context
+        run: |
+          unset KUBECONFIG
+          kubectl config set-cluster retained-test --server=https://127.0.0.1:1
+          kubectl config set-context retained-test --cluster=retained-test
+          kubectl config use-context retained-test
+          k3d kubeconfig merge cloudshop-k8s -d
+          chmod 600 ~/.kube/config
+          kubectl config get-contexts -o name | grep -Fx retained-test
+          test "$(kubectl config current-context)" = k3d-cloudshop-k8s
       - name: Observe and verify real cluster components
         run: |
+          unset KUBECONFIG
           kubectl config current-context
           kubectl wait --for=condition=Ready nodes --all --timeout=180s
           kubectl rollout status deployment/coredns -n kube-system --timeout=180s

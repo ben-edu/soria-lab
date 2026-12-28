@@ -21,5 +21,9 @@ assert all(any(c["type"]=="Ready" and c["status"]=="True" for c in p["status"]["
 publish=json.loads(subprocess.check_output(["docker","inspect","k3d-cloudshop-k8s-serverlb"], text=True))[0]["NetworkSettings"]["Ports"]
 assert any(b.get("HostIp")=="127.0.0.1" and b.get("HostPort")=="16443" for bindings in publish.values() if bindings for b in bindings)
 assert not any(b.get("HostPort")=="16443" and b.get("HostIp")!="127.0.0.1" for bindings in publish.values() if bindings for b in bindings)
-assert kubectl("get","namespace","--no-headers").find("cloudshop ") == -1
+assert not json.loads(kubectl("get","pods","-o","json"))["items"]
+namespaces = {x["metadata"]["name"] for x in json.loads(kubectl("get","namespaces","-o","json"))["items"]}
+assert {"default", "kube-system", "kube-public", "kube-node-lease"} <= namespaces
+assert "cloudshop" not in namespaces
+assert "retained-test" in kubectl("config","get-contexts","-o","name").splitlines()
 print("PASS: three ready nodes, containerd, local API, expected version and context, DNS ready; no CloudShop deployment.")
