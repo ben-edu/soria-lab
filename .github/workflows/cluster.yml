@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'labs/day-01/cluster/**'
+      - 'labs/day-01/kubernetes/**'
+      - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
       - '.github/workflows/cluster.yml'
@@ -67,6 +69,34 @@ jobs:
           kubectl get nodes -o wide
           kubectl get pods -n kube-system -o wide
           python3 tests/verify_cluster.py
+      - name: Build and import the two original CloudShop images
+        working-directory: labs/cloudshop
+        run: |
+          docker build -f Dockerfile.catalogue -t cloudshop-catalogue:1.0 .
+          docker build -f Dockerfile.commandes -t cloudshop-commandes:1.0 .
+          k3d image import cloudshop-catalogue:1.0 cloudshop-commandes:1.0 -c cloudshop-k8s
+          for node in server-0 agent-0 agent-1; do
+            for image in catalogue commandes; do
+              docker exec "k3d-cloudshop-k8s-$node" ctr -n k8s.io images ls -q | grep -Fx "docker.io/library/cloudshop-$image:1.0"
+            done
+          done
+      - name: Deploy exact manifest and verify the business contract
+        working-directory: labs/day-01/kubernetes
+        run: |
+          unset KUBECONFIG
+          test "$(kubectl config current-context)" = k3d-cloudshop-k8s
+          kubectl create namespace cloudshop
+          kubectl apply -f cloudshop-initial.yaml
+          kubectl rollout status deployment/catalogue -n cloudshop --timeout=120s
+          kubectl rollout status deployment/commandes -n cloudshop --timeout=120s
+          kubectl get deployments,replicasets,pods,services -n cloudshop -o wide
+          kubectl get pods -n cloudshop -o json | python3 -c 'import json,sys; p=json.load(sys.stdin)["items"]; assert len(p)==2 and all(x["spec"]["nodeName"] and x["status"]["containerStatuses"][0]["ready"] for x in p)'
+          test "$(kubectl get service -n cloudshop -o name)" = service/commandes
+          test "$(kubectl get service commandes -n cloudshop -o jsonpath='{.spec.type}')" = ClusterIP
+          kubectl exec -i -n cloudshop deploy/catalogue -- python - < check-order.py
+          kubectl logs -n cloudshop deploy/catalogue | grep -F /api/orders
+          kubectl logs -n cloudshop deploy/commandes | grep -F /internal/orders
+          kubectl exec -n cloudshop deploy/catalogue -- hostname
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true

@@ -99,4 +99,4 @@ Les fichiers CloudShop proviennent du scénario pédagogique SORIA ; aucune ress
 
 ## Suite — Kubernetes
 
-Après le TP Docker, [installer k3d et kubectl](docs/installation-kubernetes.md) si nécessaire, puis [créer et comprendre le cluster CloudShop](labs/day-01/cluster/README.md). La configuration versionnée reproduit un server et deux agents, avec API locale. Le TP suivant déploiera l'application ; ne pas confondre création du cluster et déploiement des services.
+Après le TP Docker, [installer k3d et kubectl](docs/installation-kubernetes.md) si nécessaire, puis [créer et comprendre le cluster CloudShop](labs/day-01/cluster/README.md). La configuration versionnée reproduit un server et deux agents, avec API locale. Puis [déployer et explorer CloudShop](labs/day-01/kubernetes/README.md) : import des images, namespace, manifeste, Pods Ready et test métier interne.
