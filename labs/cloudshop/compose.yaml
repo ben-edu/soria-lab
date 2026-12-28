@@ -1,0 +1,23 @@
+name: cloudshop-bridge
+services:
+  commandes:
+    image: cloudshop-commandes:1.0
+    pull_policy: never
+    container_name: cloudshop-commandes
+    labels:
+      training.cloudshop: "true"
+  catalogue:
+    image: cloudshop-catalogue:1.0
+    pull_policy: never
+    container_name: cloudshop-catalogue
+    labels:
+      training.cloudshop: "true"
+    environment:
+      ORDERS_URL: http://commandes:8080
+    ports:
+      - "127.0.0.1:18081:8080"
+networks:
+  default:
+    name: cloudshop-lab
+    labels:
+      training.cloudshop: "true"

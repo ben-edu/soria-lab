@@ -1,0 +1,43 @@
+name: CloudShop lab contract
+on:
+  push:
+    paths:
+      - 'labs/cloudshop/**'
+      - 'tests/verify_cloudshop.py'
+      - '.github/workflows/cloudshop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: labs/cloudshop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all three images from the real Dockerfiles
+        run: |
+          docker build -f Dockerfile.monolith -t cloudshop-monolith:1.0 .
+          docker build -f Dockerfile.catalogue -t cloudshop-catalogue:1.0 .
+          docker build -f Dockerfile.commandes -t cloudshop-commandes:1.0 .
+      - name: Run both architectures
+        run: |
+          docker run -d --name cloudshop-monolith --label training.cloudshop=true -p 127.0.0.1:18080:8080 cloudshop-monolith:1.0
+          docker compose config
+          docker compose up -d
+          docker compose ps
+          python3 ../../tests/verify_cloudshop.py healthy
+      - name: Controlled outage and recovery
+        run: |
+          docker compose stop commandes
+          python3 ../../tests/verify_cloudshop.py failed
+          docker compose start commandes
+          python3 ../../tests/verify_cloudshop.py restored
+      - name: Logs and cleanup of isolated CI resources
+        if: always()
+        run: |
+          docker compose logs || true
+          docker logs cloudshop-monolith || true
+          docker compose down || true
+          docker rm -f cloudshop-monolith || true
