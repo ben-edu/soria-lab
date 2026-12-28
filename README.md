@@ -96,3 +96,7 @@ docker stop cloudshop-monolith
 Ne pas utiliser de nettoyage global. Les conteneurs arrêtés conservent leurs noms ; au retour, démarrer les ressources existantes plutôt que les recréer.
 
 Les fichiers CloudShop proviennent du scénario pédagogique SORIA ; aucune ressource administrative, clé d'accès, configuration privée ou document de formateur n'est distribué.
+
+## Suite — Kubernetes
+
+Après le TP Docker, [installer k3d et kubectl](docs/installation-kubernetes.md) si nécessaire, puis [créer et comprendre le cluster CloudShop](labs/day-01/cluster/README.md). La configuration versionnée reproduit un server et deux agents, avec API locale. Le TP suivant déploiera l'application ; ne pas confondre création du cluster et déploiement des services.
