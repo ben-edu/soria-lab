@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monolith
+  namespace: cloudshop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: monolith
+  template:
+    metadata:
+      labels:
+        app: monolith
+    spec:
+      containers:
+        - name: monolith
+          image: cloudshop-monolith:1.0
+          imagePullPolicy: Never
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080

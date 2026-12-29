@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: monolith
+  namespace: cloudshop
+  labels:
+    app: monolith
+spec:
+  containers:
+    - name: monolith
+      image: cloudshop-monolith:1.0
+      imagePullPolicy: Never
