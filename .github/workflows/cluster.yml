@@ -7,6 +7,7 @@ on:
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
+      - 'tests/verify_objects.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -97,46 +98,11 @@ jobs:
           kubectl logs -n cloudshop deploy/catalogue | grep -F /api/orders
           kubectl logs -n cloudshop deploy/commandes | grep -F /internal/orders
           kubectl exec -n cloudshop deploy/catalogue -- hostname
-      - name: K04 monolith lifecycle, labels and stable Service
+      - name: K04 architectures, Pod replacement and Service selection
         run: |
           docker build -f labs/cloudshop/Dockerfile.monolith -t cloudshop-monolith:1.0 labs/cloudshop
           k3d image import cloudshop-monolith:1.0 -c cloudshop-k8s
-          kubectl run client --image=curlimages/curl:8.12.1 -n cloudshop --command -- sleep 3600
-          kubectl wait --for=condition=Ready pod/client -n cloudshop --timeout=120s
-          CATALOGUE=$(kubectl get pod -n cloudshop -l app=catalogue -o jsonpath='{.items[0].status.podIP}')
-          kubectl exec -n cloudshop client -- curl -fsS http://commandes:8080/health
-          kubectl exec -n cloudshop client -- curl -fsS -H 'Content-Type: application/json' -d '{"product_id":"P01","quantity":2}' "http://$CATALOGUE:8080/api/orders" | grep -E '"total_cents": *5000'
-          kubectl run monolith --image=cloudshop-monolith:1.0 --image-pull-policy=Never -n cloudshop
-          kubectl wait --for=condition=Ready pod/monolith -n cloudshop --timeout=120s
-          IP=$(kubectl get pod monolith -n cloudshop -o jsonpath='{.status.podIP}')
-          kubectl exec -n cloudshop client -- curl -fsS "http://$IP:8080/health"
-          kubectl delete pod monolith -n cloudshop
-          test -z "$(kubectl get pod monolith -n cloudshop --ignore-not-found -o name)"
-          OLD=$(kubectl get pod -n cloudshop -l app=catalogue -o jsonpath='{.items[0].metadata.name}')
-          kubectl delete pod "$OLD" -n cloudshop
-          kubectl rollout status deployment/catalogue -n cloudshop --timeout=120s
-          test "$OLD" != "$(kubectl get pod -n cloudshop -l app=catalogue -o jsonpath='{.items[0].metadata.name}')"
-          kubectl apply -f labs/day-01/kubernetes/monolith-pod.yaml
-          kubectl wait --for=condition=Ready pod/monolith -n cloudshop --timeout=120s
-          kubectl expose pod monolith --port=8080 -n cloudshop
-          kubectl apply -f labs/day-01/kubernetes/monolith-service.yaml
-          SVC=$(kubectl get svc monolith -n cloudshop -o jsonpath='{.spec.clusterIP}')
-          kubectl exec -n cloudshop client -- curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://monolith:8080/health
-          kubectl label pod monolith app=autre -n cloudshop --overwrite
-          sleep 5
-          if kubectl exec -n cloudshop client -- curl -fsS --max-time 3 http://monolith:8080/health; then exit 1; fi
-          kubectl label pod monolith app=monolith -n cloudshop --overwrite
-          kubectl delete pod monolith -n cloudshop
-          kubectl apply -f labs/day-01/kubernetes/monolith-deployment.yaml
-          kubectl rollout status deployment/monolith -n cloudshop --timeout=120s
-          test "$SVC" = "$(kubectl get svc monolith -n cloudshop -o jsonpath='{.spec.clusterIP}')"
-          kubectl exec -n cloudshop client -- curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://monolith:8080/health
-          kubectl get endpointslices -n cloudshop
-          kubectl delete deployment monolith -n cloudshop
-          kubectl delete service monolith -n cloudshop
-          kubectl delete pod client -n cloudshop
-          kubectl get deployments,services -n cloudshop
-          test "$(kubectl get svc -n cloudshop -o name)" = service/commandes
+          python3 tests/verify_objects.py
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true

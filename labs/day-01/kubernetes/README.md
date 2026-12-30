@@ -35,3 +35,65 @@ kubectl exec -n cloudshop deploy/catalogue -- hostname
 ```
 
 Le test lisible est en Python standard, déjà présent dans l'image ; il ne crée ni ne modifie de ressource Kubernetes. Il effectue une commande métier simulée, non persistée : 200, 5000 centimes, version 1.0 et instance Commandes attendus. Les IP et noms d'instances varient. Conserver les ressources pour la prochaine leçon ; pas de nettoyage global.
+
+## K04 · Comparer les architectures, puis les Pods
+
+Depuis ce dossier, conserve le namespace et les deux Deployments de K03. L’image monolithique a été construite en K01. Importe-la puis utilise le même mode de déploiement que pour les microservices.
+
+```bash
+k3d image import cloudshop-monolith:1.0 -c cloudshop-k8s
+kubectl apply -f monolith-deployment.yaml
+kubectl get deployments -n cloudshop
+```
+
+Dans `cloudshop-initial.yaml`, Catalogue utilise `ORDERS_URL=http://commandes:8080`. Dans le Deployment `monolith`, la même instance assure les deux fonctions. Attends que les trois Deployments affichent 1/1.
+
+Pour isoler l’effet du contrôleur, utilise l’image **Commandes** des deux côtés. Le témoin porte `run=temoin`. Les Pods gérés portent `app=commandes`.
+
+```bash
+kubectl run temoin --image=cloudshop-commandes:1.0 --image-pull-policy=Never -n cloudshop
+kubectl get pods -n cloudshop -o wide
+```
+
+Note le nom et l’IP du Pod prêt dont le nom commence par `commandes-`. Remplace `NOM_DU_POD_COMMANDES` par ce nom exact.
+
+```bash
+kubectl delete pod temoin -n cloudshop
+kubectl delete pod NOM_DU_POD_COMMANDES -n cloudshop
+kubectl get pods -n cloudshop -o wide
+```
+
+Le témoin reste absent. Repère le nouveau Pod Commandes en 1/1 et compare son nom et son IP à ton relevé. Une IP peut être réutilisée. Le Service `commandes` de K03 garde son adresse. Dans un premier terminal, ouvre Catalogue sur le poste.
+
+```bash
+kubectl port-forward -n cloudshop deployment/catalogue 18082:8080
+```
+
+Dans un second terminal, passe une commande. Les deux claviers valent 5 000 centimes. Le champ `order_instance` doit correspondre au nouveau Pod Commandes. Ferme le tunnel avec Ctrl+C dans le premier terminal.
+
+```bash
+curl --json '{"product_id":"P01","quantity":2}' http://127.0.0.1:18082/api/orders
+```
+
+Crée maintenant le Service du témoin à partir du YAML fourni. Recrée le Pod indépendant, puis observe le Service avant de choisir sa cible.
+
+```bash
+kubectl apply -f service-temoin.yaml
+kubectl run temoin --image=cloudshop-commandes:1.0 --image-pull-policy=Never -n cloudshop
+kubectl describe service temoin -n cloudshop
+```
+
+Le Service possède une ClusterIP. Son manifeste initial omet `selector`. Donne une étiquette au Pod, puis inscris le même critère dans `spec.selector` du Service existant.
+
+```bash
+kubectl label pod temoin atelier=temoin -n cloudshop
+kubectl set selector service/temoin atelier=temoin -n cloudshop
+kubectl get endpointslices -n cloudshop
+```
+
+Sur la ligne `temoin-…`, retrouve l’adresse du Pod prêt et son port 8080. Le Service reçoit les requêtes sur le port 80. Termine en retirant seulement les objets ajoutés en K04.
+
+```bash
+kubectl delete pod/temoin service/temoin deployment/monolith -n cloudshop
+kubectl get deployments,services -n cloudshop
+```

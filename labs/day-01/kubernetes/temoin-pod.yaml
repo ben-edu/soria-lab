@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: temoin
+  namespace: cloudshop
+  labels:
+    run: temoin
+spec:
+  containers:
+    - name: temoin
+      image: cloudshop-commandes:1.0
+      imagePullPolicy: Never
