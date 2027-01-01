@@ -9,14 +9,14 @@ Depuis la racine du dépôt, récupérer les nouveaux fichiers si nécessaire sa
 ```bash
 kubectl config current-context
 kubectl get storageclass
-docker pull postgres:17.12-bookworm
-k3d image import postgres:17.12-bookworm -c cloudshop-k8s
 kubectl apply -f postgres.yaml
 kubectl rollout status statefulset/postgres -n cloudshop
 kubectl get pods,pvc -n cloudshop
 kubectl get pv
 kubectl exec -i postgres-0 -n cloudshop -- psql -U cloudshop -d cloudshop < schema.sql
 ```
+
+Le runtime du Node récupère directement l’image publique PostgreSQL si elle est absente dans son cache. Le cluster doit pouvoir accéder au registre ; il n’est pas nécessaire de passer par Docker et k3d image import.
 
 Depuis labs/cloudshop :
 

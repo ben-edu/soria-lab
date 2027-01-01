@@ -118,10 +118,17 @@ jobs:
           python3 tests/verify_orchestration.py
       - name: K07 persistent orders and emptyDir comparison
         run: |
-          docker pull postgres:17.12-bookworm
           docker build -f labs/cloudshop/Dockerfile.commandes.persistence -t cloudshop-commandes:1.2 labs/cloudshop
-          k3d image import postgres:17.12-bookworm cloudshop-commandes:1.2 -c cloudshop-k8s
+          k3d image import cloudshop-commandes:1.2 -c cloudshop-k8s
           python3 tests/verify_storage.py
+      - name: Storage diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods,pvc -n cloudshop || true
+          kubectl get pv || true
+          kubectl describe pod postgres-0 -n cloudshop || true
+          kubectl get events -n cloudshop || true
+          kubectl logs postgres-0 -n cloudshop || true
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true
