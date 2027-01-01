@@ -8,6 +8,7 @@ on:
       - 'labs/day-02/orchestration/**'
       - 'labs/day-03/storage/**'
       - 'labs/day-03/diagnostic/**'
+      - 'labs/day-03/monitoring/**'
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
@@ -16,6 +17,7 @@ on:
       - 'tests/verify_orchestration.py'
       - 'tests/verify_storage.py'
       - 'tests/verify_diagnostic.py'
+      - 'tests/verify_monitoring.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -23,7 +25,7 @@ permissions:
 jobs:
   cluster:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned tools with checksums
@@ -125,11 +127,17 @@ jobs:
           python3 tests/verify_storage.py
       - name: K08 diagnosis, recovery and resource contract
         run: python3 tests/verify_diagnostic.py
+      - name: K09 monitoring, dashboard and HPA
+        run: python3 tests/verify_monitoring.py
       - name: Cluster diagnostics on failure
         if: failure()
         run: |
           kubectl get pods,pvc -n cloudshop || true
           kubectl get pv || true
+          kubectl get pods,svc -n cloudshop-metrics || true
+          kubectl logs deploy/prometheus -n cloudshop-metrics --tail=80 || true
+          kubectl logs deploy/kube-state-metrics -n cloudshop-metrics --tail=50 || true
+          kubectl logs deploy/grafana -n cloudshop-metrics --tail=50 || true
           kubectl describe pod postgres-0 -n cloudshop || true
           kubectl get events -n cloudshop || true
           kubectl logs postgres-0 -n cloudshop || true

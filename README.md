@@ -108,3 +108,7 @@ Puis [faire évoluer CloudShop : scaling, auto-réparation, rolling update et ro
 Après K06, [Kubernetes 7 : stockage et persistance](labs/day-03/storage/README.md) prolonge la boutique avec PostgreSQL et Commandes 1.2.
 
 Après K07, [Kubernetes 8 : exploitation et diagnostic](labs/day-03/diagnostic/README.md) introduit une panne applicative contrôlée puis les demandes et limites des ressources, sans perdre les données.
+
+### Kubernetes 9 — monitoring
+
+[TP de supervision](labs/day-03/monitoring/README.md) : Metrics Server, kube-state-metrics, Prometheus, Grafana et HPA. Fin du parcours initial CloudShop.

@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: charge-catalogue
+  namespace: cloudshop
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 240
+  containers:
+    - name: charge
+      image: busybox:1.37.0
+      command:
+        - sh
+        - -c
+        - |
+          for i in 1 2 3 4 5 6 7 8; do
+            while true; do
+              wget -q -O /dev/null http://catalogue:8080/api/products
+            done &
+          done
+          wait
+      resources:
+        requests:
+          cpu: 100m
+          memory: 16Mi
+        limits:
+          cpu: 1500m
+          memory: 64Mi
