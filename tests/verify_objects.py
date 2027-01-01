@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import select
 import subprocess
+import tempfile
 import time
 
 LAB = Path(__file__).resolve().parents[1] / "labs/day-01/kubernetes"
@@ -93,9 +94,20 @@ def run():
     kubectl("apply", "-f", str(LAB / "temoin-pod.yaml"))
     kubectl("wait", "--for=condition=Ready", "pod/temoin", "--timeout=120s")
     assert not get("service", "temoin")["spec"].get("selector") and not destinations("temoin")
-    kubectl("label", "pod", "temoin", "atelier=temoin")
+    witness_service = get("service", "temoin")
+    kubectl("label", "pod", "temoin", "app=temoin")
     assert not destinations("temoin")
-    kubectl("set", "selector", "service/temoin", "atelier=temoin")
+    # Apply the same Service manifest after the learner adds the selector.
+    initial = (LAB / "service-temoin.yaml").read_text()
+    connected = initial.replace("  type: ClusterIP\n", "  type: ClusterIP\n  selector:\n    app: temoin\n")
+    with tempfile.TemporaryDirectory() as directory:
+        manifest = Path(directory) / "service-temoin.yaml"
+        manifest.write_text(connected)
+        kubectl("apply", "-f", str(manifest))
+    configured = get("service", "temoin")
+    assert configured["spec"]["selector"] == {"app": "temoin"}
+    assert configured["metadata"]["uid"] == witness_service["metadata"]["uid"]
+    assert configured["spec"]["clusterIP"] == witness_service["spec"]["clusterIP"]
     witness = get("pod", "temoin")
     endpoint = (witness["metadata"]["uid"], witness["status"]["podIP"], 8080)
     eventually(lambda: destinations("temoin") == [endpoint], "label/selector did not connect witness")

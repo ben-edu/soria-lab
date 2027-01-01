@@ -83,13 +83,28 @@ kubectl run temoin --image=cloudshop-commandes:1.0 --image-pull-policy=Never -n 
 kubectl describe service temoin -n cloudshop
 ```
 
-Le Service possède une ClusterIP. Son manifeste initial omet `selector`. Donne une étiquette au Pod, puis inscris le même critère dans `spec.selector` du Service existant.
+Le Service possède une ClusterIP, mais aucune destination. Comment le relier au Pod ? Ajoute un label, puis complète le même manifeste Service.
 
 ```bash
-kubectl label pod temoin atelier=temoin -n cloudshop
-kubectl set selector service/temoin atelier=temoin -n cloudshop
+kubectl label pod temoin app=temoin -n cloudshop
+nano service-temoin.yaml
+```
+
+Sous `type: ClusterIP` dans `spec`, ajoute ces deux lignes avec leur indentation.
+
+```yaml
+  selector:
+    app: temoin
+```
+
+Enregistre puis applique le fichier. Le Service conserve sa ClusterIP.
+
+```bash
+kubectl apply -f service-temoin.yaml
 kubectl get endpointslices -n cloudshop
 ```
+
+Pour recommencer l'expérience, reprends la version initiale de `service-temoin.yaml` du dépôt, sans sélecteur.
 
 Sur la ligne `temoin-…`, retrouve l’adresse du Pod prêt et son port 8080. Le Service reçoit les requêtes sur le port 80. Termine en retirant seulement les objets ajoutés en K04.
 
