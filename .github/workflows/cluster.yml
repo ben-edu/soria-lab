@@ -5,11 +5,13 @@ on:
       - 'labs/day-01/cluster/**'
       - 'labs/day-01/kubernetes/**'
       - 'labs/day-02/configuration/**'
+      - 'labs/day-02/orchestration/**'
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
       - 'tests/verify_objects.py'
       - 'tests/verify_configuration.py'
+      - 'tests/verify_orchestration.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -107,6 +109,11 @@ jobs:
           python3 tests/verify_objects.py
       - name: K05 ConfigMap lifecycle and Secret volume
         run: python3 tests/verify_configuration.py
+      - name: K06 scaling, reconciliation, rolling update and rollback
+        run: |
+          docker build -f labs/cloudshop/Dockerfile.commandes --build-arg APP_VERSION=1.1 -t cloudshop-commandes:1.1 labs/cloudshop
+          k3d image import cloudshop-commandes:1.1 -c cloudshop-k8s
+          python3 tests/verify_orchestration.py
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true

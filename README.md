@@ -102,3 +102,5 @@ Les fichiers CloudShop proviennent du scénario pédagogique SORIA ; aucune ress
 Après le TP Docker, [installer k3d et kubectl](docs/installation-kubernetes.md) si nécessaire, puis [créer et comprendre le cluster CloudShop](labs/day-01/cluster/README.md). La configuration versionnée reproduit un server et deux agents, avec API locale. Puis [déployer et explorer CloudShop](labs/day-01/kubernetes/README.md) : import des images, namespace, manifeste, Pods Ready et test métier interne.
 
 Poursuivre avec [la configuration de CloudShop : ConfigMap et Secret (K05)](labs/day-02/configuration/README.md) après le TP K04 sur les objets, les labels, les Services et la réconciliation.
+
+Puis [faire évoluer CloudShop : scaling, auto-réparation, rolling update et rollback (K06)](labs/day-02/orchestration/README.md) à partir de la configuration de K05.
