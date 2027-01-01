@@ -106,3 +106,5 @@ Poursuivre avec [la configuration de CloudShop : ConfigMap et Secret (K05)](labs
 Puis [faire évoluer CloudShop : scaling, auto-réparation, rolling update et rollback (K06)](labs/day-02/orchestration/README.md) à partir de la configuration de K05.
 
 Après K06, [Kubernetes 7 : stockage et persistance](labs/day-03/storage/README.md) prolonge la boutique avec PostgreSQL et Commandes 1.2.
+
+Après K07, [Kubernetes 8 : exploitation et diagnostic](labs/day-03/diagnostic/README.md) introduit une panne applicative contrôlée puis les demandes et limites des ressources, sans perdre les données.

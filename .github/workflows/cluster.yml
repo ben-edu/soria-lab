@@ -7,6 +7,7 @@ on:
       - 'labs/day-02/configuration/**'
       - 'labs/day-02/orchestration/**'
       - 'labs/day-03/storage/**'
+      - 'labs/day-03/diagnostic/**'
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
@@ -14,6 +15,7 @@ on:
       - 'tests/verify_configuration.py'
       - 'tests/verify_orchestration.py'
       - 'tests/verify_storage.py'
+      - 'tests/verify_diagnostic.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -121,7 +123,9 @@ jobs:
           docker build -f labs/cloudshop/Dockerfile.commandes.persistence -t cloudshop-commandes:1.2 labs/cloudshop
           k3d image import cloudshop-commandes:1.2 -c cloudshop-k8s
           python3 tests/verify_storage.py
-      - name: Storage diagnostics on failure
+      - name: K08 diagnosis, recovery and resource contract
+        run: python3 tests/verify_diagnostic.py
+      - name: Cluster diagnostics on failure
         if: failure()
         run: |
           kubectl get pods,pvc -n cloudshop || true
