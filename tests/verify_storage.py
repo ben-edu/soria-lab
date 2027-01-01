@@ -1,10 +1,11 @@
 """Verify K07 after K06, including real SQL persistence through Pod replacement."""
 from pathlib import Path
 import subprocess
+import time
 
 from verify_objects import kubectl, get, eventually
 from verify_configuration import catalogue_tunnel, request, service_identity, MESSAGE_B
-from verify_orchestration import ready, uid, check_orders_version, env
+from verify_orchestration import ready, uid, check_orders_version, env, check_endpoints
 
 LAB = Path(__file__).resolve().parents[1] / "labs/day-03/storage"
 
@@ -13,7 +14,16 @@ def sql(query):
                    "-d", "cloudshop", "-At", "-c", query).strip()
 
 def order():
-    result = request("/api/orders", "--json", '{"product_id":"P01","quantity":2}')
+    # A Deployment can finish before Service forwarding rules converge.
+    # Only retry a response from the old, non-persistent implementation:
+    # never retry a successfully persisted order (which would duplicate it).
+    for attempt in range(10):
+        result = request("/api/orders", "--json", '{"product_id":"P01","quantity":2}')
+        if result.get("order_version") != "1.0":
+            break
+        assert "order_id" not in result, result
+        print("Service still routed to the old non-persistent version; waiting for convergence.", flush=True)
+        time.sleep(2)
     assert result["total_cents"] == 5000 and result["order_version"] == "1.2", result
     assert result["message"] == "Commande de démonstration enregistrée"
     assert isinstance(result["order_id"], int)
@@ -43,7 +53,9 @@ def run():
                    input=(LAB/"schema.sql").read_text(), text=True, check=True)
     kubectl("apply", "-f", str(LAB / "commandes-persistence.yaml"))
     kubectl("rollout", "status", "deployment/commandes", "--timeout=180s")
-    check_orders_version(ready("commandes", 2), "1.2")
+    pods = ready("commandes", 2)
+    check_orders_version(pods, "1.2")
+    check_endpoints("commandes", pods)
     with catalogue_tunnel():
         first_id = order()
         rows = sql("SELECT id, product_id, quantity, total_cents FROM commandes ORDER BY id;")
