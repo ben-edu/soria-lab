@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commandes
+  namespace: cloudshop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: commandes
+  template:
+    metadata:
+      labels:
+        app: commandes
+    spec:
+      containers:
+        - name: commandes
+          image: docker.io/library/cloudshop-commandes:1.2
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: postgres
+            - name: DB_NAME
+              value: cloudshop
+            - name: DB_USER
+              value: cloudshop
+          volumeMounts:
+            - name: database-secret
+              mountPath: /run/cloudshop-secrets
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+      volumes:
+        - name: database-secret
+          secret:
+            secretName: cloudshop-db-secret

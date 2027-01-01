@@ -6,12 +6,14 @@ on:
       - 'labs/day-01/kubernetes/**'
       - 'labs/day-02/configuration/**'
       - 'labs/day-02/orchestration/**'
+      - 'labs/day-03/storage/**'
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
       - 'tests/verify_objects.py'
       - 'tests/verify_configuration.py'
       - 'tests/verify_orchestration.py'
+      - 'tests/verify_storage.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +21,7 @@ permissions:
 jobs:
   cluster:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned tools with checksums
@@ -114,6 +116,12 @@ jobs:
           docker build -f labs/cloudshop/Dockerfile.commandes --build-arg APP_VERSION=1.1 -t cloudshop-commandes:1.1 labs/cloudshop
           k3d image import cloudshop-commandes:1.1 -c cloudshop-k8s
           python3 tests/verify_orchestration.py
+      - name: K07 persistent orders and emptyDir comparison
+        run: |
+          docker pull postgres:17.12-bookworm
+          docker build -f labs/cloudshop/Dockerfile.commandes.persistence -t cloudshop-commandes:1.2 labs/cloudshop
+          k3d image import postgres:17.12-bookworm cloudshop-commandes:1.2 -c cloudshop-k8s
+          python3 tests/verify_storage.py
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true

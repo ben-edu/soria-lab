@@ -1,6 +1,6 @@
 # SORIA Lab — CloudShop
 
-Travaux pratiques publics de SORIA Academy. CloudShop est une boutique fictive : Catalogue affiche les produits, Commandes calcule le prix. Aucun paiement, compte client ni stockage durable. Le code est fourni pour apprendre à conteneuriser et orchestrer, pas pour apprendre Python.
+Travaux pratiques publics de SORIA Academy. CloudShop est une boutique fictive : Catalogue affiche les produits, Commandes calcule le prix. Aucun paiement ni compte client. Les versions 1.0/1.1 n’archivent pas les commandes ; la version 1.2 du TP Kubernetes 7 les stocke dans PostgreSQL. Le code est fourni pour apprendre à conteneuriser et orchestrer, pas pour apprendre Python.
 
 ## Préparer son environnement
 
@@ -104,3 +104,5 @@ Après le TP Docker, [installer k3d et kubectl](docs/installation-kubernetes.md)
 Poursuivre avec [la configuration de CloudShop : ConfigMap et Secret (K05)](labs/day-02/configuration/README.md) après le TP K04 sur les objets, les labels, les Services et la réconciliation.
 
 Puis [faire évoluer CloudShop : scaling, auto-réparation, rolling update et rollback (K06)](labs/day-02/orchestration/README.md) à partir de la configuration de K05.
+
+Après K06, [Kubernetes 7 : stockage et persistance](labs/day-03/storage/README.md) prolonge la boutique avec PostgreSQL et Commandes 1.2.
