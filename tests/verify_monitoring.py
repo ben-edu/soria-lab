@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1] / "labs/day-03/monitoring"
 NS = "cloudshop-metrics"
 
 def k(*args, ns=NS):
-    return subprocess.check_output(["kubectl", "-n", ns, *args], text=True)
+    return subprocess.check_output(["kubectl", *(["-n", ns] if ns else []), *args], text=True)
 
 def wait(fn, label, timeout=180):
     until = time.monotonic() + timeout
@@ -70,10 +70,10 @@ def run():
     wait(lambda: len(k("top","pods",ns="cloudshop").splitlines()) >= 7, "Live resource metrics")
     k("create","namespace",NS)
     for name in ("kube-state-metrics","prometheus"):
-        k("apply","-f",str(ROOT / (name+".yaml")))
+        k("apply","-f",str(ROOT / (name+".yaml")),ns=None)
         print(k("rollout","status",f"deployment/{name}","--timeout=180s"), flush=True)
     k("create","secret","generic","grafana-lab-auth","--from-literal=password=cloudshop-ci-only")
-    k("apply","-f",str(ROOT / "grafana.yaml"))
+    k("apply","-f",str(ROOT / "grafana.yaml"),ns=None)
     print(k("rollout","status","deployment/grafana","--timeout=180s"), flush=True)
     with tunnel("prometheus",19090,9090), tunnel("grafana",13000,3000):
         wait(all_targets,"All six authenticated/HTTP scrape targets up")
