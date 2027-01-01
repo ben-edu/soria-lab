@@ -4,10 +4,12 @@ on:
     paths:
       - 'labs/day-01/cluster/**'
       - 'labs/day-01/kubernetes/**'
+      - 'labs/day-02/configuration/**'
       - 'labs/cloudshop/**'
       - 'docs/installation-kubernetes.md'
       - 'tests/verify_cluster.py'
       - 'tests/verify_objects.py'
+      - 'tests/verify_configuration.py'
       - '.github/workflows/cluster.yml'
   workflow_dispatch:
 permissions:
@@ -103,6 +105,8 @@ jobs:
           docker build -f labs/cloudshop/Dockerfile.monolith -t cloudshop-monolith:1.0 labs/cloudshop
           k3d image import cloudshop-monolith:1.0 -c cloudshop-k8s
           python3 tests/verify_objects.py
+      - name: K05 ConfigMap lifecycle and Secret volume
+        run: python3 tests/verify_configuration.py
       - name: Cleanup the isolated CI cluster
         if: always()
         run: k3d cluster delete cloudshop-k8s || true

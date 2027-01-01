@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudshop-config
+  namespace: cloudshop
+data:
+  SHOP_MESSAGE: "Bienvenue chez CloudShop"
