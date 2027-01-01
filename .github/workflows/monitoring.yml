@@ -1,0 +1,81 @@
+name: CloudShop monitoring contract
+on:
+  push:
+    paths:
+      - 'labs/day-03/monitoring/**'
+      - 'tests/verify_monitoring.py'
+      - '.github/workflows/monitoring.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned cluster tools
+        run: |
+          cd "$(mktemp -d)"
+          ARCH=amd64
+          curl -fLO "https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-$ARCH"
+          curl -fLO https://github.com/k3d-io/k3d/releases/download/v5.9.0/checksums.txt
+          sed 's#_dist/##' checksums.txt | sha256sum -c --ignore-missing
+          sudo install -m 0755 "k3d-linux-$ARCH" /usr/local/bin/k3d
+          curl -fLO "https://dl.k8s.io/release/v1.35.5/bin/linux/$ARCH/kubectl"
+          curl -fLO "https://dl.k8s.io/release/v1.35.5/bin/linux/$ARCH/kubectl.sha256"
+          echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c
+          sudo install -m 0755 kubectl /usr/local/bin/kubectl
+      - name: Rebuild the K08 final state from the real lesson manifests
+        run: |
+          k3d cluster create --config labs/day-01/cluster/cluster.yaml
+          mkdir -p ~/.kube
+          k3d kubeconfig merge cloudshop-k8s -d
+          chmod 600 ~/.kube/config
+          kubectl wait --for=condition=Ready nodes --all --timeout=180s
+          kubectl rollout status deployment/coredns -n kube-system --timeout=180s
+          kubectl rollout status deployment/local-path-provisioner -n kube-system --timeout=180s
+          docker build -f labs/cloudshop/Dockerfile.catalogue -t cloudshop-catalogue:1.0 labs/cloudshop
+          docker build -f labs/cloudshop/Dockerfile.commandes.persistence -t cloudshop-commandes:1.2 labs/cloudshop
+          k3d image import cloudshop-catalogue:1.0 cloudshop-commandes:1.2 -c cloudshop-k8s
+          kubectl create namespace cloudshop
+          kubectl apply -f labs/day-01/kubernetes/cloudshop-initial.yaml
+          kubectl apply -f labs/day-02/configuration/catalogue-service.yaml
+          kubectl apply -f labs/day-02/configuration/cloudshop-config.yaml
+          kubectl patch configmap cloudshop-config -n cloudshop --type=merge -p '{"data":{"SHOP_MESSAGE":"CloudShop - Nouvelle collection"}}'
+          kubectl apply -f labs/day-02/configuration/cloudshop-secret-demo.yaml
+          kubectl apply -f labs/day-02/configuration/catalogue-configured.yaml
+          kubectl apply -f labs/day-03/storage/postgres.yaml
+          kubectl rollout status statefulset/postgres -n cloudshop --timeout=180s
+          kubectl exec -i postgres-0 -n cloudshop -- psql -v ON_ERROR_STOP=1 -U cloudshop -d cloudshop < labs/day-03/storage/schema.sql
+          kubectl apply -f labs/day-03/storage/commandes-persistence.yaml
+          kubectl scale deployment/catalogue --replicas=3 -n cloudshop
+          kubectl set resources deployment/catalogue --requests=cpu=100m,memory=64Mi --limits=cpu=500m,memory=128Mi -n cloudshop
+          kubectl set resources deployment/commandes --requests=cpu=100m,memory=128Mi --limits=cpu=500m,memory=256Mi -n cloudshop
+          kubectl rollout status deployment/catalogue -n cloudshop --timeout=180s
+          kubectl rollout status deployment/commandes -n cloudshop --timeout=180s
+          kubectl get deployments,statefulsets,svc,pvc -n cloudshop
+          PYTHONPATH=tests python3 - <<'PYTHON'
+          from verify_orchestration import ready, check_endpoints
+          from verify_diagnostic import order
+          from verify_configuration import catalogue_tunnel
+          for app, count in (("catalogue", 3), ("commandes", 2)):
+              check_endpoints(app, ready(app, count))
+          with catalogue_tunnel():
+              order(200)
+          PYTHON
+      - name: Real K09 monitoring, Grafana and autoscaling
+        run: python3 tests/verify_monitoring.py
+      - name: Collect failure diagnostics
+        if: failure()
+        run: |
+          kubectl get pods,svc -n cloudshop-metrics || true
+          kubectl logs deploy/prometheus -n cloudshop-metrics --tail=80 || true
+          kubectl logs deploy/kube-state-metrics -n cloudshop-metrics --tail=50 || true
+          kubectl logs deploy/grafana -n cloudshop-metrics --tail=50 || true
+          kubectl get events -n cloudshop-metrics || true
+          kubectl get deploy,svc,pods,hpa -n cloudshop || true
+          kubectl describe hpa catalogue -n cloudshop || true
+      - name: Delete only disposable CI cluster
+        if: always()
+        run: k3d cluster delete cloudshop-k8s || true
